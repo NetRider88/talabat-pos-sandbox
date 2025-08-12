@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Talabat POS Sandbox</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <header class="tb-header">
+    <div class="tb-container">
+      <h1>Talabat POS Sandbox</h1>
+    </div>
+  </header>
+
+  <main class="tb-container">
+    <section class="card">
+      <h2>Configuration</h2>
+      <form id="config-form">
+        <div class="grid">
+          <label>
+            POSMW Base URL
+            <input name="posmw_base_url" type="url" required placeholder="https://sandbox.example.com" value="{{ defaults.posmw_base_url }}" />
+          </label>
+          <label>
+            Client ID
+            <input name="client_id" required value="{{ defaults.client_id }}" />
+          </label>
+          <label>
+            Client Secret
+            <input name="client_secret" type="password" required value="{{ defaults.client_secret }}" />
+          </label>
+          <label>
+            Branch ID
+            <input name="branch_id" required value="{{ defaults.branch_id }}" />
+          </label>
+          <label>
+            Shared Secret (optional)
+            <input name="shared_secret" value="{{ defaults.shared_secret }}" />
+          </label>
+          <label>
+            Order ID (for lifecycle test)
+            <input name="order_id" placeholder="ord-1" />
+          </label>
+        </div>
+        <button class="tb-btn" type="submit">Run Mandatory Tests</button>
+      </form>
+    </section>
+
+    <section id="results" class="card" style="display:none">
+      <h2>Results</h2>
+      <div id="results-list"></div>
+      <div id="all-passed" class="success" style="display:none">
+        <p>All mandatory tests passed.</p>
+        {% if booking_url %}
+        <a class="tb-btn" href="{{ booking_url }}" target="_blank" rel="noopener">Book production validation</a>
+        {% else %}
+        <p><em>Booking link not configured. Set BOOKING_URL env var.</em></p>
+        {% endif %}
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById('config-form');
+    const resultsEl = document.getElementById('results');
+    const listEl = document.getElementById('results-list');
+    const allPassedEl = document.getElementById('all-passed');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      resultsEl.style.display = 'block';
+      listEl.innerHTML = 'Running...';
+      allPassedEl.style.display = 'none';
+
+      const data = Object.fromEntries(new FormData(form).entries());
+
+      const resp = await fetch('/api/run-tests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+
+      if (!resp.ok) {
+        listEl.innerHTML = `<div class="fail">Error: ${resp.status} - ${resp.statusText}</div>`;
+        return;
+      }
+
+      const result = await resp.json();
+      const items = result.results.map(r => `
+        <div class="result-item ${r.passed ? 'ok' : 'fail'}">
+          <div class="name">${r.name}</div>
+          <pre>${JSON.stringify(r.details || {}, null, 2)}</pre>
+        </div>
+      `).join('');
+
+      listEl.innerHTML = items;
+      if (result.all_passed) {
+        allPassedEl.style.display = 'block';
+      }
+    });
+  </script>
+</body>
+</html> 
